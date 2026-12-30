@@ -42,6 +42,15 @@ async function migrate() {
     expires_at BIGINT NOT NULL,
     KEY (user_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // Dokumen faktur pajak disimpan di database supaya ikut backup harian.
+  await pool.query(`CREATE TABLE IF NOT EXISTS expense_files (
+    id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    expense_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    type VARCHAR(40) NOT NULL,
+    content MEDIUMBLOB NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY (expense_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
 async function hashPin(pin) {

@@ -10,6 +10,8 @@ const wa = require("./wa");
 const COLLECTIONS = ["orders", "customers", "parts", "expenses", "settings"];
 const SESSION_MS = 30 * 864e5;
 const MAX_BODY = 256 * 1024;
+const MAX_FILE = 10 * 1024 * 1024;
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 // Aktifkan TRUST_PROXY=1 hanya kalau server ini berada di belakang reverse proxy (Caddy/Nginx).
 const TRUST_PROXY = process.env.TRUST_PROXY === "1";
 const SECURE = process.env.COOKIE_SECURE === "1";
@@ -27,12 +29,16 @@ function send(res, status, body, headers) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers });
   res.end(JSON.stringify(body));
 }
+async function readRaw(req, max, message) {
+  let size = 0; const chunks = [];
+  for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, "too_large", message); chunks.push(c); }
+  return Buffer.concat(chunks);
+}
 async function readBody(req) {
   // Wajib JSON: form dari situs lain tidak bisa mengirim tipe ini tanpa izin CORS.
   if (!/^application\/json/i.test(req.headers["content-type"] || "")) throw new HttpError(415, "bad_type");
-  let size = 0; const chunks = [];
-  for await (const c of req) { size += c.length; if (size > MAX_BODY) throw new HttpError(413, "too_large"); chunks.push(c); }
-  let b; try { b = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new HttpError(400, "bad_json"); }
+  const raw = await readRaw(req, MAX_BODY);
+  let b; try { b = JSON.parse(raw.toString("utf8")); } catch { throw new HttpError(400, "bad_json"); }
   if (!isObj(b)) throw new HttpError(400, "bad_json");
   return b;
 }
@@ -192,12 +198,13 @@ function merge(prev, b) {
 }
 async function writeDoc(req, res, me, col, id) {
   if (!COLLECTIONS.includes(col)) throw new HttpError(404, "not_found");
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new HttpError(400, "invalid");
+  if (!ID_RE.test(id)) throw new HttpError(400, "invalid");
   const admin = me.role === "admin";
   if (!admin && ["expenses", "settings"].includes(col)) throw new HttpError(403, "forbidden");
   if (req.method === "DELETE") {
     if (!admin) throw new HttpError(403, "forbidden");
     await pool.query("DELETE FROM docs WHERE collection=? AND id=?", [col, id]);
+    if (col === "expenses") await pool.query("DELETE FROM expense_files WHERE expense_id=?", [id]);
   } else if (req.method === "PUT" || req.method === "PATCH") {
     const b = await readBody(req); delete b.id;
     const c = await pool.getConnection();
@@ -211,6 +218,9 @@ async function writeDoc(req, res, me, col, id) {
       if (!next) next = req.method === "PATCH" ? merge(prev, b) : b;
       await c.query("INSERT INTO docs (collection,id,data,updated_by) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE data=VALUES(data), updated_by=VALUES(updated_by)",
         [col, id, JSON.stringify(next), me.id]);
+      // Dokumen yang diganti atau dilepas dari catatan ini ikut dihapus.
+      if (col === "expenses" && typeof next.taxInvoice === "boolean")
+        await c.query("DELETE FROM expense_files WHERE expense_id=? AND id<>?", [id, String((next.taxInvoice && next.taxFile && next.taxFile.id) || "")]);
       await c.commit();
       saved = [prev, next];
     } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
@@ -218,6 +228,35 @@ async function writeDoc(req, res, me, col, id) {
   } else throw new HttpError(405, "method");
   broadcast(col);
   send(res, 200, { ok: true });
+}
+
+// ---------- dokumen faktur pajak ----------
+const FILE_TYPES = [["application/pdf", "%PDF-"], ["image/jpeg", "\xff\xd8\xff"], ["image/png", "\x89PNG\r\n\x1a\n"]];
+async function files(req, res, me, id) {
+  if (me.role !== "admin") throw new HttpError(403, "forbidden");
+  if (!ID_RE.test(id || "")) throw new HttpError(400, "invalid");
+  if (req.method === "GET") { // id = dokumen
+    const [r] = await pool.query("SELECT name,type,content FROM expense_files WHERE id=?", [id]);
+    if (!r[0]) throw new HttpError(404, "not_found", "Dokumen tidak ditemukan.");
+    const name = encodeURIComponent(r[0].name).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16));
+    res.writeHead(200, { "Content-Type": r[0].type, "Content-Length": r[0].content.length, "Cache-Control": "private, no-store", "Content-Disposition": `inline; filename*=UTF-8''${name}` });
+    return res.end(r[0].content);
+  }
+  if (req.method !== "POST") throw new HttpError(405, "method");
+  // id = catatan biaya. Tipe dibatasi juga supaya form dari situs lain tidak bisa mengirim (lihat readBody).
+  const t = FILE_TYPES.find(([m]) => m === String(req.headers["content-type"] || "").toLowerCase());
+  const bad = new HttpError(415, "bad_type", "Dokumen harus berupa PDF, JPG, atau PNG.");
+  if (!t) throw bad;
+  const content = await readRaw(req, MAX_FILE, "Ukuran dokumen maksimal 10 MB.");
+  if (content.subarray(0, t[1].length).toString("latin1") !== t[1]) throw bad;
+  let name = ""; try { name = decodeURIComponent(req.headers["x-file-name"] || ""); } catch { /* pakai nama bawaan */ }
+  name = [...name.replace(/[\x00-\x1f\x7f/\\]/g, "").trim()].slice(0, 150).join("") || "faktur-pajak";
+  // Unggahan yang catatannya tidak jadi disimpan dibersihkan setelah sehari.
+  await pool.query("DELETE f FROM expense_files f LEFT JOIN docs d ON d.collection='expenses' AND d.id=f.expense_id WHERE d.id IS NULL AND f.created_at < NOW() - INTERVAL 1 DAY");
+  const fid = newId();
+  // execute: isi dikirim sebagai biner, bukan teks SQL yang dua kali lebih besar.
+  await pool.execute("INSERT INTO expense_files (id,expense_id,name,type,content) VALUES (?,?,?,?,?)", [fid, id, name, t[0], content]);
+  send(res, 200, { id: fid, name, type: t[0], size: content.length });
 }
 
 // ---------- WhatsApp (Fonnte) ----------
@@ -279,6 +318,7 @@ async function handle(req, res) {
     return req.on("close", () => clients.delete(cl));
   }
   if (a === "wa") return whatsapp(req, res, me, b, c);
+  if (a === "files" && !c) return files(req, res, me, b);
   if (a === "users") return users(req, res, me, b, c);
   if (a === "data" && b && !c && req.method === "GET") return send(res, 200, await listDocs(me, b));
   if (a === "data" && b && c) return writeDoc(req, res, me, b, c);

@@ -409,6 +409,12 @@ async function api(method,url,body){
     const e=new Error(d.message||"error");e.code=d.code||"error";e.status=r.status;throw e}
   return d;
 }
+async function uploadFile(expId,f){
+  const r=await fetch("/api/files/"+expId,{method:"POST",headers:{"Content-Type":f.type,"X-File-Name":encodeURIComponent(f.name)},body:f});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===401)location.reload();const e=new Error(d.message||"error");e.code=d.code||"error";e.status=r.status;throw e}
+  return d;
+}
 // Bentuknya sama dengan database claude.ai (collection/doc/set/update/delete), tetapi isinya memanggil API server sendiri.
 const newDocId=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,"0")).join("");
 function docRef(col,id){const u="data/"+col+"/"+id;return{id,set:d=>api("PUT",u,d),update:d=>api("PATCH",u,d),delete:()=>api("DELETE",u)}}
@@ -845,7 +851,7 @@ function vBiaya(){
       <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Dibayar ke</th><th class="num">Jumlah</th></tr></thead>
       <tbody>${list.length?list.map(e=>`<tr class="click" data-act="openExp" data-id="${esc(e.id)}"><td style="white-space:nowrap">${esc(dOnly(e.date+"T12:00:00"))}</td>
         <td>${esc(e.category)}${e.contoh?` <span class="note">(contoh)</span>`:""}</td>
-        <td>${esc(e.description||"")}${(e.items||[]).length?`<div class="note">${e.items.map(x=>esc(x.name)+" ×"+num(x.qty)).join(", ")}</div>`:""}</td>
+        <td>${esc(e.description||"")}${(e.items||[]).length?`<div class="note">${e.items.map(x=>esc(x.name)+" ×"+num(x.qty)).join(", ")}</div>`:""}${taxNote(e)}</td>
         <td>${esc(e.payee||"-")}<div class="note">${esc(e.method||"")}</div></td><td class="num"><b>${rp(e.amount)}</b></td></tr>`).join("")
         :`<tr><td colspan="5"><div class="empty">Belum ada biaya di ${esc(ymLabel(ym))}. Klik “+ Catat biaya” untuk mencatat pembelian sparepart, gaji, listrik, dan lainnya.</div></td></tr>`}</tbody></table></div></div>
     <div class="panel"><div class="panel-h"><h2>Per kategori</h2></div><div class="panel-b" style="display:flex;flex-direction:column;gap:10px">
@@ -855,6 +861,21 @@ function vBiaya(){
     </div></div>
   </div>
   <p class="note">Laba dihitung dari uang masuk (nota lunas) dikurangi uang keluar (semua biaya). Mencatat “Beli sparepart” otomatis menambah stok dan memperbarui harga beli di daftar Sparepart.</p>`;
+}
+// ---- Faktur pajak pada pembelian sparepart
+const FILE_MIME=["application/pdf","image/jpeg","image/png"],FILE_MAX=10*1024*1024;
+const fileSize=n=>n<1048576?Math.max(1,Math.round(n/1024))+" KB":(n/1048576).toFixed(1).replace(".",",")+" MB";
+const taxLink=(f,t)=>`<a href="/api/files/${esc(f.id)}" target="_blank" rel="noopener" data-act="viewFile" style="color:var(--accent)">${t}</a>`;
+const taxNote=e=>!e.taxInvoice?"":`<div class="note">${e.taxFile?taxLink(e.taxFile,"Lihat faktur pajak"):`<span style="color:var(--amber)">Faktur pajak belum diupload</span>`}</div>`;
+function taxHtml(e){
+  const f=e._file||e.taxFile;
+  return`<div class="sec-t"><span>Faktur Pajak</span></div>
+    <div class="seg" role="group" aria-label="Faktur Pajak">${[[1,"Pakai Faktur Pajak"],[0,"Tanpa Faktur Pajak"]].map(([v,t])=>`<button type="button" data-act="taxSet" data-v="${v}" class="${!!e.taxInvoice===!!v?"on":""}" aria-pressed="${!!e.taxInvoice===!!v}">${t}</button>`).join("")}</div>
+    ${e.taxInvoice?`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <button class="btn" type="button" data-act="pickFile">${f?"Ganti dokumen":"Upload dokumen faktur"}</button><input type="file" id="x-file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
+      ${f?`<span style="min-width:0;overflow-wrap:anywhere">${e._file?esc(f.name):taxLink(f,esc(f.name))} <span class="note">${fileSize(f.size)}${e._file?" · terkirim saat disimpan":""}</span></span><button class="x" type="button" data-act="dropFile" aria-label="Lepas dokumen">×</button>`:""}</div>
+      <div class="note">PDF, JPG, atau PNG, maksimal 10 MB. Faktur belum ada? Simpan dulu, lalu upload nanti lewat catatan ini.</div>`
+    :e.taxFile?`<div class="note" style="color:var(--amber)">Dokumen ${esc(e.taxFile.name)} akan dihapus saat disimpan.</div>`:""}`;
 }
 function openExp(id,cat){
   const e=id?S.expenses.find(x=>x.id===id):null;
@@ -885,7 +906,8 @@ function renderExp(){
       <button class="x" data-act="delLine" data-line="items" data-i="${i}" aria-label="Hapus barang">×</button></div>`).join("")}</div>
     <div class="note">Kolom: barang · jumlah · harga beli satuan. Barang belum ada di daftar? Tambahkan dulu di menu <a href="#sparepart" data-act="close">Sparepart</a>.</div>
     <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input type="checkbox" id="x-ub" data-k="updateBuy" ${e.updateBuy===false?"":"checked"} style="width:18px;height:18px"> Perbarui harga beli di daftar sparepart</label>
-    <div class="totals"><div class="grand"><span>Total</span><span id="expTotal">${rp(expAmount(e))}</span></div></div>`:""}
+    <div class="totals"><div class="grand"><span>Total</span><span id="expTotal">${rp(expAmount(e))}</span></div></div>
+    ${taxHtml(e)}`:""}
   </div>
   <div class="modal-f">${e.id?`<button class="btn danger" data-act="delExp">Hapus</button>`:""}<div class="r"><button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="saveExp">Simpan</button></div></div>`);
 }
@@ -1246,6 +1268,10 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   const t=e.target;if(!E)return;
   if(t.id==="x-cat"){renderExp();return}
+  if(t.id==="x-file"){const f=t.files[0];t.value="";if(!f)return;
+    if(!FILE_MIME.includes(f.type)){toast("Dokumen harus berupa PDF, JPG, atau PNG.");return}
+    if(f.size>FILE_MAX){toast("Ukuran dokumen maksimal 10 MB.");return}
+    E._file=f;renderExp();return}
   if(t.id==="o-cust"){const c=S.customers.find(x=>x.id===t.value);
     if(c){E.customerId=c.id;E.customerName=c.name;E.phone=c.phone||"";const v=(c.vehicles||[])[0];if(v&&!E.plate){E.plate=v.plate;E.vehicle=v.vehicle||""}}
     else{E.customerId="";E.customerName="";E.phone=""}
@@ -1329,6 +1355,9 @@ document.addEventListener("click",async e=>{
     case"expNext":S.expMonth=ymShift(S.expMonth,1);render();break;
     case"newExp":openExp(null,el.dataset.cat);break;
     case"openExp":openExp(el.dataset.id);break;
+    case"taxSet":E.taxInvoice=el.dataset.v==="1";renderExp();break;
+    case"pickFile":$("#x-file").click();break;
+    case"dropFile":if(E._file)delete E._file;else E.taxFile=null;renderExp();break;
     case"addItem":E.items.push({partId:"",name:"",qty:1,price:0});renderExp();break;
     case"saveExp":{
       const isBuy=E.category==="Beli sparepart";
@@ -1337,13 +1366,17 @@ document.addEventListener("click",async e=>{
       if(!E.date){toast("Isi tanggal dulu.");return}
       if(!(amount>0)){toast(isBuy?"Pilih sparepart dan isi jumlah & harganya.":"Isi jumlah biaya dulu.");return}
       el.disabled=true;
+      const id=E.id||(E._newId=E._newId||S.db.collection("expenses").doc().id);
+      // Dokumen dikirim lebih dulu: kalau gagal, stok dan catatan belum berubah.
+      const tax=isBuy&&!!E.taxInvoice;
+      if(tax&&E._file){const d=E;el.textContent="Mengunggah…";try{d.taxFile=await uploadFile(id,d._file);delete d._file}finally{el.textContent="Simpan"}if(E!==d)return}
       const prev=E.id?S.expenses.find(x=>x.id===E.id):null;
       if(prev&&prev.stockApplied&&!prev.contoh)await adjustStock(prev.items,-1);
       const data={date:E.date,category:E.category,description:(E.description||"").trim(),payee:(E.payee||"").trim(),method:E.method||"Tunai",amount,items,
         stockApplied:items.length>0,createdAt:E.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),by:myName()};
+      if(isBuy||E.taxInvoice!==undefined){data.taxInvoice=tax;if(tax&&E.taxFile)data.taxFile=E.taxFile}
       if(E.contoh)data.contoh=true;
       if(items.length){await adjustStock(items,+1);if(E.updateBuy!==false)for(const x of items){const p=S.parts.find(q=>q.id===x.partId);if(p&&num(p.buyPrice)!==x.price)await S.db.doc("parts/"+p.id).update({buyPrice:x.price})}}
-      const id=E.id||S.db.collection("expenses").doc().id;
       await S.db.doc("expenses/"+id).set(data);S.expMonth=data.date.slice(0,7);closeModal();toast(items.length?"Biaya disimpan, stok bertambah":"Biaya disimpan");break}
     case"delExp":{if(!confirmClick(el))return;const prev=S.expenses.find(x=>x.id===E.id);
       if(prev&&prev.stockApplied&&!prev.contoh)await adjustStock(prev.items,-1);

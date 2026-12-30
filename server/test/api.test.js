@@ -14,7 +14,7 @@ async function call(who, method, url, body, headers) {
 }
 before(async () => {
   await migrate(); await require("../wa").migrate();
-  for (const t of ["sessions", "users", "docs"]) await pool.query("DELETE FROM " + t);
+  for (const t of ["sessions", "users", "docs", "expense_files"]) await pool.query("DELETE FROM " + t);
   await pool.query("INSERT INTO users (id,name,phone,role,pin_hash) VALUES ('a1','Eko','628111111111','admin',?)", [await hashPin("482913")]);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   base = "http://127.0.0.1:" + server.address().port;
@@ -68,6 +68,31 @@ test("alur lengkap admin dan montir", async (t) => {
     await call("admin", "PATCH", "data/parts/p1", { minStock: 1 });
     assert.equal(new TextDecoder().decode((await rd.read()).value), "data: parts\n\n");
     await rd.cancel();
+  });
+  await t.test("dokumen faktur pajak", async () => {
+    const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.from([0, 255, 128, 39, 92])]);
+    const up = async (who, type, body, id = "b1") => {
+      const r = await fetch(base + "/api/files/" + id, { method: "POST", headers: { cookie: jar[who], "content-type": type, "x-file-name": encodeURIComponent("Faktur é (1).pdf") }, body });
+      return { status: r.status, body: await r.json() };
+    };
+    const get = (who, id) => fetch(base + "/api/files/" + id, { headers: jar[who] ? { cookie: jar[who] } : {} });
+    assert.equal((await up("joko", "application/pdf", pdf)).status, 403);
+    assert.equal((await up("admin", "text/html", pdf)).status, 415);
+    assert.equal((await up("admin", "image/png", pdf)).status, 415);
+    assert.equal((await up("admin", "application/pdf", Buffer.concat([pdf, Buffer.alloc(10 * 1024 * 1024)]))).status, 413);
+    const f1 = (await up("admin", "application/pdf", pdf)).body;
+    assert.equal(f1.name, "Faktur é (1).pdf");
+    await call("admin", "PUT", "data/expenses/b1", { amount: 1, taxInvoice: true, taxFile: f1 });
+    const r = await get("admin", f1.id);
+    assert.equal(r.headers.get("content-type"), "application/pdf");
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), pdf);
+    assert.equal((await get("joko", f1.id)).status, 403);
+    assert.equal((await get("x", f1.id)).status, 401);
+    const f2 = (await up("admin", "application/pdf", pdf)).body; // diganti: yang lama hilang
+    await call("admin", "PUT", "data/expenses/b1", { amount: 1, taxInvoice: true, taxFile: f2 });
+    assert.deepEqual([(await get("admin", f1.id)).status, (await get("admin", f2.id)).status], [404, 200]);
+    await call("admin", "DELETE", "data/expenses/b1");
+    assert.equal((await get("admin", f2.id)).status, 404);
   });
   await t.test("form lintas situs ditolak", async () => {
     const r = await fetch(base + "/api/logout", { method: "POST", headers: { cookie: jar.admin, "content-type": "text/plain" }, body: "{}" });
