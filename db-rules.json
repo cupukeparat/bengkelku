@@ -1,0 +1,7 @@
+[
+  { "path": "", "read": "interact", "write": "interact" },
+  { "path": "settings", "read": "interact", "write": "admin" },
+  { "path": "expenses", "read": "admin", "write": "admin" },
+  { "path": "staff", "read": "interact", "write": "admin" },
+  { "path": "staff/{self}", "read": "interact", "write": "interact" }
+]
