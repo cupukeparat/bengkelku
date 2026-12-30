@@ -1,0 +1,18 @@
+{
+  "name": "bengkelku-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend Sistem Bengkel MUHIKU (Node.js + MySQL)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "admin": "node admin.js",
+    "test": "node --test test/api.test.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}
