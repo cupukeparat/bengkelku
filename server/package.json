@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "admin": "node admin.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test --test-concurrency=1 test/api.test.js test/wa.test.js"
   },
   "dependencies": {
     "mysql2": "^3.27.0"

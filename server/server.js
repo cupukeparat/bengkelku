@@ -5,6 +5,8 @@ const path = require("path");
 const crypto = require("crypto");
 const { pool, migrate, hashPin, checkPin, weakPin, newPin, normPhone, newId } = require("./db");
 
+const wa = require("./wa");
+
 const COLLECTIONS = ["orders", "customers", "parts", "expenses", "settings"];
 const SESSION_MS = 30 * 864e5;
 const MAX_BODY = 256 * 1024;
@@ -12,6 +14,7 @@ const MAX_BODY = 256 * 1024;
 const TRUST_PROXY = process.env.TRUST_PROXY === "1";
 const SECURE = process.env.COOKIE_SECURE === "1";
 const INDEX = fs.readFileSync(path.join(__dirname, "public", "index.html"));
+const NOTA_JS = fs.readFileSync(path.join(__dirname, "public", "nota.js"));
 
 class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
@@ -91,7 +94,7 @@ async function login(req, res) {
 // ---------- sinkron langsung (Server-Sent Events) ----------
 const clients = new Set();
 function broadcast(col) {
-  for (const c of clients) if (col !== "expenses" || c.role === "admin") c.res.write(`data: ${col}\n\n`);
+  for (const c of clients) if (!["expenses", "wa"].includes(col) || c.role === "admin") c.res.write(`data: ${col}\n\n`);
 }
 function dropUser(id) { for (const c of clients) if (c.id === id) c.res.end(); }
 setInterval(() => { for (const c of clients) c.res.write(": ping\n\n"); }, 25000).unref();
@@ -162,7 +165,7 @@ async function listDocs(me, col) {
   });
 }
 // Yang boleh diubah montir pada servis. Kolom lain (pembayaran, diskon, pelanggan) dipertahankan dari data lama.
-const MONTIR_ORDER = ["status", "mechanic", "bay", "nextKm", "notes", "services", "parts", "log", "lastBy", "updatedAt", "doneAt", "stockApplied"];
+const MONTIR_ORDER = ["status", "mechanic", "bay", "nextKm", "nextDate", "notes", "services", "parts", "log", "lastBy", "updatedAt", "doneAt", "stockApplied"];
 const MONTIR_STATUS = ["antri", "dikerjakan", "menunggu", "selesai"];
 function montirWrite(me, col, method, prev, b) {
   if (!prev) throw new HttpError(403, "forbidden");
@@ -198,6 +201,7 @@ async function writeDoc(req, res, me, col, id) {
   } else if (req.method === "PUT" || req.method === "PATCH") {
     const b = await readBody(req); delete b.id;
     const c = await pool.getConnection();
+    let saved;
     try {
       await c.beginTransaction();
       const [r] = await c.query("SELECT data FROM docs WHERE collection=? AND id=? FOR UPDATE", [col, id]);
@@ -208,10 +212,29 @@ async function writeDoc(req, res, me, col, id) {
       await c.query("INSERT INTO docs (collection,id,data,updated_by) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE data=VALUES(data), updated_by=VALUES(updated_by)",
         [col, id, JSON.stringify(next), me.id]);
       await c.commit();
+      saved = [prev, next];
     } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
+    if (col === "orders" && admin) wa.orderSaved(id, ...saved).catch((e) => console.error("Nota WA otomatis:", e.message));
   } else throw new HttpError(405, "method");
   broadcast(col);
   send(res, 200, { ok: true });
+}
+
+// ---------- WhatsApp (Fonnte) ----------
+async function whatsapp(req, res, me, action, id) {
+  if (me.role !== "admin") throw new HttpError(403, "forbidden");
+  if (!action && req.method === "GET") return send(res, 200, await wa.overview());
+  if (!action && req.method === "PUT") {
+    const err = await wa.saveConfig(await readBody(req));
+    if (err) throw new HttpError(400, "invalid", err);
+    return send(res, 200, { ok: true });
+  }
+  if (req.method !== "POST") throw new HttpError(405, "method");
+  await readBody(req);
+  if (action === "test" && !id) return send(res, 200, await wa.test());
+  if (action === "nota" && id) return send(res, 200, await wa.sendNota(id, false));
+  if (action === "reminder" && id) return send(res, 200, await wa.sendReminder(id));
+  throw new HttpError(404, "not_found");
 }
 
 // ---------- rute ----------
@@ -219,6 +242,10 @@ async function handle(req, res) {
   const p = new URL(req.url, "http://x").pathname;
   if (!p.startsWith("/api/")) {
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "method");
+    if (p === "/nota.js") {
+      res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+      return res.end(req.method === "HEAD" ? undefined : NOTA_JS);
+    }
     if (p !== "/" && p !== "/index.html") throw new HttpError(404, "not_found");
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
@@ -251,6 +278,7 @@ async function handle(req, res) {
     const cl = { id: me.id, role: me.role, res }; clients.add(cl);
     return req.on("close", () => clients.delete(cl));
   }
+  if (a === "wa") return whatsapp(req, res, me, b, c);
   if (a === "users") return users(req, res, me, b, c);
   if (a === "data" && b && !c && req.method === "GET") return send(res, 200, await listDocs(me, b));
   if (a === "data" && b && c) return writeDoc(req, res, me, b, c);
@@ -268,7 +296,8 @@ const server = http.createServer((req, res) => {
 });
 
 if (require.main === module) {
-  migrate().then(() => {
+  migrate().then(() => wa.migrate()).then(() => {
+    wa.start(() => broadcast("wa"));
     const port = Number(process.env.PORT || 3000), host = process.env.HOST || "127.0.0.1";
     server.listen(port, host, () => console.log(`Bengkel MUHIKU berjalan di http://${host}:${port}`));
   }).catch((e) => { console.error("Gagal menyambung ke database:", e.message); process.exit(1); });

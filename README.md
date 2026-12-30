@@ -19,6 +19,10 @@ Password database dibuat acak dan disimpan di `/etc/bengkelku.env` di VPS, tidak
 
 Uji API (isi database ini dihapus): `DB_NAME=bengkel_test DB_USER=... DB_PASSWORD=... npm test` di folder `server`.
 
+### WhatsApp lewat Fonnte
+
+Menu **WhatsApp** (khusus admin) mengirim nota dan pengingat servis rutin. Token perangkat Fonnte diisi di menu itu, disimpan di database, dan tidak pernah dikirim kembali ke browser. Pengiriman otomatis mati sampai dinyalakan admin. Zona waktu: WIB. Kodenya di `server/wa.js`; isi nota di `server/public/nota.js`.
+
 ## Versi claude.ai (`index.html` di folder utama)
 
 Aplikasi ini berjalan sebagai Artifact di claude.ai. Login akun dan database memakai layanan bawaan platform itu (`window.claude`, kemampuan `user` dan `db`).

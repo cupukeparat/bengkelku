@@ -13,7 +13,7 @@ async function call(who, method, url, body, headers) {
   return { status: r.status, body: await r.json() };
 }
 before(async () => {
-  await migrate();
+  await migrate(); await require("../wa").migrate();
   for (const t of ["sessions", "users", "docs"]) await pool.query("DELETE FROM " + t);
   await pool.query("INSERT INTO users (id,name,phone,role,pin_hash) VALUES ('a1','Eko','628111111111','admin',?)", [await hashPin("482913")]);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -23,7 +23,7 @@ after(async () => { server.closeAllConnections(); server.close(); await pool.end
 
 test("alur lengkap admin dan montir", async (t) => {
   await t.test("tanpa login ditolak", async () => {
-    for (const u of ["me", "data/orders", "events"]) assert.equal((await call("x", "GET", u)).status, 401);
+    for (const u of ["me", "data/orders", "events", "wa"]) assert.equal((await call("x", "GET", u)).status, 401);
   });
   await t.test("PIN awal wajib diganti", async () => {
     assert.equal((await call("admin", "POST", "login", { phone: "0811-1111-111", pin: "482913" })).body.mustChange, true);
@@ -51,7 +51,7 @@ test("alur lengkap admin dan montir", async (t) => {
     assert.equal((await call("joko", "GET", "data/expenses")).status, 403);
     assert.equal((await call("joko", "GET", "data/parts")).body[0].buyPrice, undefined);
     for (const [m, u, b] of [["PUT", "data/settings/bengkel", { name: "x" }], ["PUT", "data/expenses/e2", { amount: 1 }], ["DELETE", "data/orders/o1"], ["PUT", "data/orders/baru", { status: "antri" }],
-      ["PUT", "data/orders/o2", { status: "selesai" }], ["PUT", "data/orders/o1", { status: "diambil" }], ["PATCH", "data/parts/p1", { sellPrice: 1 }], ["POST", "users", { name: "Z", phone: "081299999999", role: "admin" }]])
+      ["PUT", "data/orders/o2", { status: "selesai" }], ["PUT", "data/orders/o1", { status: "diambil" }], ["PUT", "wa", { autoNota: true }], ["POST", "wa/nota/o1", {}], ["PATCH", "data/parts/p1", { sellPrice: 1 }], ["POST", "users", { name: "Z", phone: "081299999999", role: "admin" }]])
       assert.equal((await call("joko", m, u, b)).status, 403, m + " " + u);
     assert.equal((await call("joko", "PUT", "data/orders/o1", { status: "dikerjakan", mechanic: "Joko", paid: true, discount: 999 })).status, 200);
     const o = (await call("admin", "GET", "data/orders")).body.find((x) => x.id === "o1");

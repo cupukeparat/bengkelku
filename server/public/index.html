@@ -320,6 +320,7 @@ body.role-montir .adm{display:none!important}
       <a href="#sparepart" data-v="sparepart">Sparepart <span class="count" id="cntPart">0</span></a>
       <a href="#biaya" data-v="biaya">Biaya</a>
       <a href="#pengguna" data-v="pengguna">Pengguna</a>
+      <a href="#whatsapp" data-v="whatsapp">WhatsApp</a>
       <a href="#pengaturan" data-v="pengaturan">Pengaturan</a>
     </nav>
     <div class="rail-foot"><div class="who"><span class="rolechip" id="roleChip">Admin</span><b id="whoName"></b><span class="hint" id="railFoot">Memuat data…</span><button class="btn sm" data-act="logout" style="align-self:flex-start">⎋ Keluar</button><button class="btn sm" data-act="changePin" id="pinBtn" hidden style="align-self:flex-start">Ganti PIN</button></div></div>
@@ -328,6 +329,7 @@ body.role-montir .adm{display:none!important}
 </div>
 <div id="modalRoot"></div>
 
+<script src="/nota.js"></script>
 <script>
 (function(){
 "use strict";
@@ -352,7 +354,7 @@ const ymLabel=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1
 const ymShift=(ym,k)=>{const [y,m]=ym.split("-").map(Number);return ymOf(new Date(y,m-1+k,1))};
 const revenueOf=ym=>S.orders.filter(o=>o.paid&&o.doneAt&&ymOf(new Date(o.doneAt))===ym).reduce((a,o)=>a+total(o),0);
 const expensesOf=ym=>S.expenses.filter(e=>(e.date||"").slice(0,7)===ym);
-const DEFAULT_SETTINGS={name:"Bengkel MUHIKU",address:"",phone:"",mechanics:[],services:[],stalls:4};
+const DEFAULT_SETTINGS={name:"Bengkel MUHIKU",address:"",phone:"",mechanics:[],services:[],stalls:4,serviceMonths:6};
 const stallList=()=>Array.from({length:Math.max(0,Math.min(30,num(S.settings.stalls)))},(_,i)=>"Stall "+(i+1));
 const opts=(list,cur)=>`<option value="">—</option>`+[...new Set([...list,cur].filter(Boolean))].map(x=>`<option ${x===cur?"selected":""}>${esc(x)}</option>`).join("");
 const carSpec=o=>[o.transmission,o.fuel,o.color].filter(Boolean).join(" · ");
@@ -360,7 +362,7 @@ const carSpec=o=>[o.transmission,o.fuel,o.color].filter(Boolean).join(" · ");
 const S={users:[],me:null,changingPin:false,dash:{period:"bulan",hide:{},sel:null,table:false,mech:"all"},expenses:[],expMonth:ymOf(new Date()),orders:[],customers:[],parts:[],settings:{...DEFAULT_SETTINGS},loaded:{},db:null,canWrite:true,
   filter:"aktif",q:"",qc:"",qp:"",err:null,slow:false,busy:false,
   auth:"checking",role:null};
-const NAV={admin:["beranda","dasbor","servis","pelanggan","sparepart","biaya","pengguna","pengaturan"],montir:["beranda","tugas","servis","sparepart"]};
+const NAV={admin:["beranda","dasbor","servis","pelanggan","sparepart","biaya","pengguna","whatsapp","pengaturan"],montir:["beranda","tugas","servis","sparepart"]};
 const isAdmin=()=>S.role==="admin";
 const myName=()=>(S.me&&S.me.name)||(isAdmin()?"Admin":"Montir");
 const mechanicList=()=>[...new Set([...(S.settings.mechanics||[]),...S.users.filter(u=>u.role==="montir"&&u.active!==false).map(u=>u.name)].filter(Boolean))];
@@ -421,7 +423,7 @@ async function init(){
   const cols=Object.keys(APPLY).filter(c=>c!=="expenses"||isAdmin());
   const es=new EventSource("/api/events");
   es.onopen=()=>cols.forEach(loadCol); // juga dipanggil saat tersambung lagi, supaya data yang terlewat ikut dimuat
-  es.onmessage=e=>{if(!cols.includes(e.data))return;clearTimeout(_tm[e.data]);_tm[e.data]=setTimeout(()=>loadCol(e.data),120)};
+  es.onmessage=e=>{if(e.data==="wa"){if(S.wa)loadWa();return}if(!cols.includes(e.data))return;clearTimeout(_tm[e.data]);_tm[e.data]=setTimeout(()=>loadCol(e.data),120)};
   es.onerror=()=>{S.slow=true;render();if(es.readyState===2)setTimeout(()=>location.reload(),5000)};
 }
 
@@ -495,7 +497,7 @@ function render(){
   const m=$("#main");
   const active=document.activeElement;const keepId=active&&m.contains(active)?active.id:null;
   const pos=keepId&&active.selectionStart!=null?active.selectionStart:null;
-  m.innerHTML=banners()+({beranda:vBeranda,tugas:vTugas,dasbor:vDasbor,servis:vServis,pelanggan:vPelanggan,sparepart:vSparepart,biaya:vBiaya,pengguna:vPengguna,pengaturan:vPengaturan}[v])();
+  m.innerHTML=banners()+({beranda:vBeranda,tugas:vTugas,dasbor:vDasbor,servis:vServis,pelanggan:vPelanggan,sparepart:vSparepart,biaya:vBiaya,pengguna:vPengguna,whatsapp:vWa,pengaturan:vPengaturan}[v])();
   if(keepId){const el=document.getElementById(keepId);if(el){el.focus();if(pos!=null&&el.setSelectionRange)try{el.setSelectionRange(pos,pos)}catch(e){}}}
   if(v==="dasbor")drawChart();
 }
@@ -516,7 +518,7 @@ const IC={
   box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/><path d="M6.500 12h.01M17.500 12h.01"/>',
   key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   car:'<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2.500M18 16v2.500M7.500 14h.01M16.500 14h.01"/>',list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
-  share:'<path d="M12 15V4M8 7.500L12 4l4 3.500M6 11H5v9h14v-9h-1"/>',dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',go:'<path d="M9 5l7 7-7 7"/>'};
+  share:'<path d="M12 15V4M8 7.500L12 4l4 3.500M6 11H5v9h14v-9h-1"/>',dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',chat:'<path d="M4 20l1.500-4A8 8 0 1 1 8.500 19zM9 11h6M9 14h4"/>',go:'<path d="M9 5l7 7-7 7"/>'};
 const ic=(k,c)=>`<svg class="ic ${c||""}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 function logoMark(){const w=String(S.settings.name||"Bengkel MUHIKU").trim().split(/\s+/);const a=(w[0]||"B")[0],b=w[1]?w[1][0]:(w[0]||"")[1]||"";
   return`<div><span class="lg1">${esc(a.toUpperCase())}</span><span class="lg2">${esc(b.toUpperCase())}</span></div>`}
@@ -539,7 +541,7 @@ function vBeranda(){
     wide("or","dasbor","dash","Dasbor","Pendapatan bulan ini "+rp(revenueOf(ym)))
     +tile("te","servis","wrench","Servis",act.length+" mobil aktif")+tile("dk","pelanggan","users","Pelanggan",S.customers.length+" pelanggan")
     +tile("or","sparepart","box","Sparepart",stok)+tile("li","biaya","cash","Biaya",rp(expensesOf(ym).reduce((a,e)=>a+num(e.amount),0))+" bulan ini")
-    +wide("li","pengguna","key","Pengguna","Akun admin dan montir")+wide("li","pengaturan","gear","Pengaturan","Nama bengkel, tarif jasa, stall")
+    +wide("li","pengguna","key","Pengguna","Akun admin dan montir")+wide("li","whatsapp","chat","WhatsApp","Kirim nota dan pengingat servis")+wide("li","pengaturan","gear","Pengaturan","Nama bengkel, tarif jasa, stall")
     :wide("or","tugas","list","Tugas saya",mine+" pekerjaan sedang Anda pegang")+tile("te","servis","wrench","Servis",act.length+" mobil aktif")+tile("dk","sparepart","box","Sparepart",stok)}</div>
   <div class="promo"><div><span class="k">Antrian</span><h2>${wait?wait+" mobil menunggu":"Tidak ada antrian"}</h2><p>${wait?"Belum mulai dikerjakan.":"Semua mobil sudah ditangani."}</p>
     ${ad?`<button class="btn" data-act="newOrder">Servis baru ${ic("car")}</button>`:`<a class="btn" style="text-decoration:none" href="#tugas">Lihat tugas ${ic("list")}</a>`}</div>
@@ -963,6 +965,49 @@ function showPin(u,pin,reset){
     <div class="r"><a class="btn primary" href="https://wa.me/${esc(u.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Kirim via WhatsApp</a></div></div>`,true);
 }
 
+// ---- WhatsApp (Fonnte)
+async function loadWa(){if(S._waBusy)return;S._waBusy=true;
+  try{S.wa=await api("GET","wa");S.waErr=null}catch(e){S.waErr="Data WhatsApp tidak bisa dimuat."}finally{S._waBusy=false}
+  if(view()==="whatsapp")render()}
+const WA_ST={sent:["Terkirim ke Fonnte","st-selesai"],failed:["Gagal","pay-no"],sending:["Sedang dikirim","st-dikerjakan"],unknown:["Belum pasti","st-menunggu"]};
+const waChip=k=>`<span class="chip ${WA_ST[k][1]}">${WA_ST[k][0]}</span>`;
+function vWa(){
+  const w=S.wa;
+  const head=`<div class="head"><div><h1>WhatsApp</h1><p>Kirim nota dan pengingat servis rutin lewat Fonnte.</p></div>${w?`<button class="btn primary" data-act="waSet">Pengaturan WhatsApp</button>`:""}</div>`;
+  if(!w){if(!S.waErr)loadWa();return head+`<div class="panel"><div class="panel-b">${S.waErr?`${esc(S.waErr)} <button class="btn sm" data-act="waReload">Coba lagi</button>`:"Memuat…"}</div></div>`}
+  const onoff=b=>b?`<span class="chip st-selesai">Nyala</span>`:`<span class="chip st-diambil">Mati</span>`;
+  return head+(w.hasToken?"":`<div class="banner"><span><b>Token Fonnte belum diisi.</b> Daftar di fonnte.com, tambahkan perangkat, scan QR dengan WhatsApp bengkel, lalu salin token perangkatnya ke Pengaturan WhatsApp.</span></div>`)+
+  `<div class="panel"><div class="panel-b"><div class="list">
+    <div class="li"><span>Sambungan Fonnte<div class="note">${S.waTest?esc(S.waTest.message)+(S.waTest.device?" Nomor "+esc(fmtPhone(S.waTest.device))+".":"")+(S.waTest.quota!=null?" Sisa kuota "+esc(S.waTest.quota)+".":""):w.hasToken?"Token tersimpan.":"Belum ada token."}</div></span><button class="btn sm" data-act="waTest" ${w.hasToken?"":"disabled"}>Cek sambungan</button></div>
+    <div class="li"><span>Kirim nota otomatis<div class="note">Saat servis selesai dan ditandai lunas</div></span>${onoff(w.autoNota)}</div>
+    <div class="li"><span>Pengingat servis otomatis<div class="note">${w.leadDays} hari sebelum jadwal, mulai jam ${p2(w.hour)}.00 WIB, satu pesan per menit</div></span>${onoff(w.autoReminder)}</div></div></div></div>
+  <div class="panel"><div class="panel-h"><h2>Jadwal servis rutin</h2><span class="note">60 hari lewat sampai 30 hari ke depan</span></div><div class="tablewrap"><table>
+    <thead><tr><th>Jadwal</th><th>Mobil</th><th>Pelanggan</th><th>Pengingat</th></tr></thead><tbody>
+    ${w.due.length?w.due.map(d=>`<tr><td style="white-space:nowrap" class="${d.due<w.today?"stockbad":""}">${esc(Nota.tgl(d.due))}</td><td>${plate(d.plate)}<div class="note">${esc(d.vehicle||"")}</div></td><td>${esc(d.name||"-")}<div class="note mono">${esc(fmtPhone(d.phone)||"tanpa No. HP")}</div></td>
+      <td>${d.status&&d.status!=="failed"?waChip(d.status):`${d.status?waChip("failed")+" ":""}<button class="btn sm" data-act="waRemind" data-id="${esc(d.id)}" ${w.hasToken&&d.phone?"":"disabled"}>Kirim sekarang</button>`}</td></tr>`).join("")
+      :`<tr><td colspan="4"><div class="empty">Belum ada mobil yang jadwal servisnya dekat. Jadwal dihitung ${w.months} bulan setelah servis selesai, atau dari tanggal yang diisi di servis.</div></td></tr>`}</tbody></table></div></div>
+  <div class="panel"><div class="panel-h"><h2>Riwayat pengiriman</h2><span class="note">50 terakhir</span></div><div class="tablewrap"><table>
+    <thead><tr><th>Waktu</th><th>Pesan</th><th>Tujuan</th><th>Status</th></tr></thead><tbody>
+    ${w.log.length?w.log.map(l=>`<tr><td style="white-space:nowrap">${esc(dt(l.at))}</td><td>${l.kind==="nota"?"Nota":"Pengingat servis"}</td><td>${esc(l.label)}<div class="note mono">${esc(fmtPhone(l.phone))}</div></td><td>${waChip(l.status)}${l.reason?`<div class="note">${esc(l.reason)}</div>`:""}</td></tr>`).join("")
+      :`<tr><td colspan="4"><div class="empty">Belum ada pesan yang dikirim.</div></td></tr>`}</tbody></table></div></div>
+  <p class="note">"Terkirim ke Fonnte" berarti pesan sudah masuk antrian Fonnte. Status sampai atau dibaca bisa dilihat di fonnte.com.</p>`;
+}
+function openWaSet(){
+  const w=S.wa;E={token:"",autoNota:w.autoNota,autoReminder:w.autoReminder,leadDays:w.leadDays,hour:w.hour,template:w.template};
+  const chk=(id,k,t)=>`<label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input type="checkbox" id="${id}" data-k="${k}" ${E[k]?"checked":""} style="width:18px;height:18px"> ${t}</label>`;
+  modal(`<div class="modal-h"><h2>Pengaturan WhatsApp</h2><button class="x" data-act="close" aria-label="Tutup">×</button></div>
+  <div class="modal-b">
+    <label class="f">Token perangkat Fonnte<input id="w-token" type="password" data-k="token" autocomplete="off" placeholder="${w.hasToken?"Sudah tersimpan. Isi hanya untuk mengganti.":"Salin dari fonnte.com, menu Device"}"></label>
+    ${chk("w-an","autoNota","Kirim nota otomatis saat servis selesai dan lunas")}
+    ${chk("w-ar","autoReminder","Kirim pengingat servis rutin otomatis")}
+    <div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Berapa hari sebelum jadwal<input id="w-lead" data-k="leadDays" value="${esc(E.leadDays)}" inputmode="numeric"></label>
+    <label class="f">Mulai kirim jam (7–18 WIB)<input id="w-hour" data-k="hour" value="${esc(E.hour)}" inputmode="numeric"></label></div>
+    <label class="f">Isi pengingat<textarea id="w-tpl" data-k="template" rows="9">${esc(E.template)}</textarea></label>
+    <p class="note" style="margin:0">Kata dalam kurung diganti otomatis: {nama} {mobil} {plat} {jadwal} {bengkel} {telepon}. Pengingat otomatis tidak dikirim kalau jadwalnya sudah lewat ${w.graceDays} hari.</p>
+  </div>
+  <div class="modal-f">${w.hasToken?`<button class="btn danger" data-act="waClear">Hapus token</button>`:""}<div class="r"><button class="btn" data-act="close">Batal</button><button class="btn primary" data-act="waSave">Simpan</button></div></div>`,true);
+}
+
 // ---- Pengaturan
 function vPengaturan(){
   const s=S.settings;
@@ -972,6 +1017,7 @@ function vPengaturan(){
     <label class="f">No. telepon / WA<input id="s-phone" value="${esc(s.phone)}"></label>
     <label class="f">Alamat<input id="s-address" value="${esc(s.address)}"></label>
     <label class="f">Jumlah stall / lift<input id="s-stalls" value="${esc(num(s.stalls))}" inputmode="numeric"></label>
+    <label class="f">Servis rutin setiap (bulan)<input id="s-months" value="${esc(Nota.months(s))}" inputmode="numeric"></label>
     <label class="f">Mekanik (satu nama per baris)<textarea id="s-mech" rows="5">${esc((s.mechanics||[]).join("\n"))}</textarea></label>
     <label class="f w2">Tarif jasa cepat (format: Nama jasa | harga, satu per baris)<textarea id="s-svc" rows="5">${esc((s.services||[]).map(x=>x.name+" | "+num(x.price)).join("\n"))}</textarea></label>
     <div class="w3 w"><button class="btn primary" type="submit">Simpan pengaturan</button></div>
@@ -1018,6 +1064,7 @@ function renderOrder(){
       <label class="f">Mekanik<select id="o-mech" data-k="mechanic"><option value="">—</option>${[...new Set([...mechs,o.mechanic].filter(Boolean))].map(m=>`<option ${m===o.mechanic?"selected":""}>${esc(m)}</option>`).join("")}</select></label>
       <label class="f">Stall / lift<select id="o-bay" data-k="bay">${opts(stallList(),o.bay)}</select></label>
       <label class="f">Servis berikutnya di (km)<input id="o-next" data-k="nextKm" value="${esc(o.nextKm)}" inputmode="numeric" placeholder="75.000"></label>
+      <label class="f">Servis berikutnya (tanggal)<input type="date" id="o-nextd" data-k="nextDate" value="${esc(o.nextDate)}" title="Kosongkan untuk otomatis ${Nota.months(S.settings)} bulan setelah selesai"></label>
       <label class="f w3">Catatan montir<input id="o-notes" data-k="notes" value="${esc(o.notes)}" placeholder="Temuan: kampas rem belakang tinggal 30%, aki lemah…"></label>
     </div>
     ${mechs.length?"":`<div class="note">Daftar mekanik masih kosong. Isi di <a href="#pengaturan" data-act="close">Pengaturan</a>.</div>`}
@@ -1067,6 +1114,7 @@ function renderOrderMontir(){
       <label class="f">Status kerja<select id="o-status" data-k="status" ${dis}>${STATUS.filter(s=>s.k!=="diambil"||o.status==="diambil").map(s=>`<option value="${s.k}" ${s.k===o.status?"selected":""}>${esc(s.t)}</option>`).join("")}</select></label>
       <label class="f">Stall / lift<select id="o-bay" data-k="bay" ${dis}>${opts(stallList(),o.bay)}</select></label>
       <label class="f">Servis berikutnya di (km)<input id="o-next" data-k="nextKm" value="${esc(o.nextKm)}" inputmode="numeric" placeholder="75.000" ${dis}></label>
+      <label class="f">Servis berikutnya (tanggal)<input type="date" id="o-nextd" data-k="nextDate" value="${esc(o.nextDate)}" ${dis}></label>
       <label class="f" style="grid-column:1/-1">Catatan montir<input id="o-notes" data-k="notes" value="${esc(o.notes)}" placeholder="Temuan: kampas rem belakang tinggal 30%, aki lemah…" ${dis}></label>
     </div>
     <div class="sec-t"><span>Jasa yang dikerjakan</span>${ro?"":`<button class="btn sm" data-act="addSvc">+ Jasa lain</button>`}</div>
@@ -1103,16 +1151,16 @@ function notaText(o){
   out.push(line,lr("Subtotal",rp(svcTotal(o)+prtTotal(o))));if(num(o.discount))out.push(lr("Diskon","-"+rp(o.discount)));
   out.push(lr("TOTAL",rp(total(o))),lr("Status",o.paid?"LUNAS ("+o.payMethod+")":"BELUM DIBAYAR"));
   if(o.notes)out.push(line,"Catatan: "+o.notes);
-  if(o.nextKm)out.push((o.notes?"":line+"\n")+"Servis berikutnya: KM "+num(o.nextKm).toLocaleString("id-ID")+" atau 6 bulan lagi");
+  if(o.doneAt)out.push((o.notes?"":line+"\n")+"Servis berikutnya: "+Nota.tgl(Nota.nextDate(o,S.settings))+(Nota.nextKm(o)?"\n  atau KM "+Nota.nextKm(o):""));
   out.push(line,c("Terima kasih atas kepercayaan Anda"));
   return out.join("\n");
 }
-function openNota(o){
+function openNota(o,dirty){
   const txt=notaText(o);
   modal(`<div class="modal-h"><h2>Nota ${esc(o.no)}</h2><button class="x" data-act="close" aria-label="Tutup">×</button></div>
   <div class="modal-b"><pre class="nota" id="notaPre">${esc(txt)}</pre>
-  <div class="note">Salin nota lalu tempel ke WhatsApp pelanggan${o.phone?` (<span class="mono">${esc(o.phone)}</span>)`:""}. Teks memakai huruf lebar tetap; di WhatsApp, apit dengan tiga tanda \`\`\` agar rapi.</div></div>
-  <div class="modal-f"><button class="btn" data-act="backOrder" data-id="${esc(o.id)}">← Kembali ke servis</button><div class="r"><button class="btn primary" data-act="copyNota">Salin nota</button></div></div>`,true);
+  <div class="note">${dirty?"Ada perubahan yang belum disimpan. Simpan servis dulu, baru kirim notanya.":o.phone?`Dikirim ke <span class="mono">${esc(o.phone)}</span> dalam format yang rapi untuk WhatsApp.`:"No. HP pelanggan belum diisi."}</div></div>
+  <div class="modal-f"><button class="btn" data-act="backOrder" data-id="${esc(o.id)}">← Kembali ke servis</button><div class="r"><button class="btn" data-act="copyNota">Salin</button><button class="btn primary" data-act="waNota" data-id="${esc(o.id)}" ${dirty||!o.phone?"disabled":""}>Kirim WhatsApp</button></div></div>`,true);
   $("#modalRoot").dataset.nota=txt;
 }
 
@@ -1128,6 +1176,7 @@ function renderCust(){
     <label class="f">Nama<input id="c-name" data-k="name" value="${esc(c.name)}"></label>
     <label class="f">No. HP / WA<input id="c-phone" data-k="phone" value="${esc(c.phone)}" inputmode="tel"></label>
     <label class="f">Alamat<input id="c-addr" data-k="address" value="${esc(c.address)}"></label></div>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input type="checkbox" id="c-norem" data-k="noReminder" ${c.noReminder?"checked":""} style="width:18px;height:18px"> Jangan kirim pengingat servis ke pelanggan ini</label>
     <div class="sec-t"><span>Mobil</span><button class="btn sm w" data-act="addVeh">+ Mobil</button></div>
     <div class="lines">${c.vehicles.length?c.vehicles.map((v,i)=>`<div class="line svc" style="grid-template-columns:150px minmax(0,1fr) 34px">
       <input id="v-p-${i}" data-line="vehicles" data-i="${i}" data-f="plate" value="${esc(v.plate)}" placeholder="B 1234 XYZ" style="font-family:var(--f-mono);text-transform:uppercase">
@@ -1194,7 +1243,7 @@ document.addEventListener("submit",async e=>{
   if(e.target.id!=="setForm")return;e.preventDefault();if(!S.db||!S.canWrite||!isAdmin())return;
   const svc=$("#s-svc").value.split("\n").map(l=>l.split("|")).filter(p=>p[0].trim()).map(p=>({name:p[0].trim(),price:num(p[1]||0)}));
   const data={name:$("#s-name").value.trim()||"Bengkel MUHIKU",phone:$("#s-phone").value.trim(),address:$("#s-address").value.trim(),
-    mechanics:$("#s-mech").value.split("\n").map(x=>x.trim()).filter(Boolean),services:svc,stalls:Math.max(0,Math.min(30,num($("#s-stalls").value)))};
+    mechanics:$("#s-mech").value.split("\n").map(x=>x.trim()).filter(Boolean),services:svc,stalls:Math.max(0,Math.min(30,num($("#s-stalls").value))),serviceMonths:Nota.months({serviceMonths:$("#s-months").value})};
   try{await S.db.doc("settings/bengkel").set(data);toast("Pengaturan disimpan")}catch(err){dbErr(err)}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#modalRoot").innerHTML)closeModal()});
@@ -1209,7 +1258,7 @@ document.addEventListener("click",async e=>{
   if(a==="overlay"){if(e.target===el)closeModal();return}
   if(el.tagName==="A"&&a==="close"){closeModal();return}
   if(["newOrder","newCust","newPart","advance","stock","saveOrder","saveCust","savePart","delOrder","delCust","delPart","clearEx","take","setSt","saveUser","resetPin","delUser","newExp","saveExp","delExp"].includes(a)&&(!S.db||!S.canWrite)){if(!S.db)toast("Penyimpanan belum tersedia.");return}
-  if(["newOrder","newCust","openCust","newPart","openPart","stock","saveCust","savePart","delOrder","delCust","delPart","clearEx","nota","orderForCust","newUser","openUser","saveUser","resetPin","delUser","newExp","openExp","saveExp","delExp"].includes(a)&&!isAdmin()){toast("Menu ini khusus admin.");return}
+  if(["newOrder","newCust","openCust","newPart","openPart","stock","saveCust","savePart","delOrder","delCust","delPart","clearEx","nota","orderForCust","newUser","openUser","saveUser","resetPin","delUser","newExp","openExp","saveExp","delExp","waSet","waSave","waClear","waTest","waRemind","waNota"].includes(a)&&!isAdmin()){toast("Menu ini khusus admin.");return}
   try{switch(a){
     case"close":closeModal();break;
     case"logout":closeModal();S.changingPin=false;
@@ -1240,6 +1289,13 @@ document.addEventListener("click",async e=>{
     case"setSt":{if(S.busy)return;const o=S.orders.find(x=>x.id===el.dataset.id);if(!o)return;
       if(!isAdmin()&&o.mechanic&&o.mechanic!==myName())return;
       S.busy=true;el.disabled=true;await persistOrder({...clone(o),status:el.dataset.s,mechanic:o.mechanic||myName()});S.busy=false;toast(o.plate+" → "+st(el.dataset.s).t);break}
+    case"waReload":S.waErr=null;render();break;
+    case"waSet":openWaSet();break;
+    case"waSave":el.disabled=true;await api("PUT","wa",{...E,leadDays:num(E.leadDays),hour:num(E.hour)});S.waTest=null;closeModal();await loadWa();toast("Pengaturan WhatsApp disimpan");break;
+    case"waClear":if(!confirmClick(el,"Klik lagi untuk hapus token"))return;await api("PUT","wa",{clearToken:true});S.waTest=null;closeModal();await loadWa();toast("Token dihapus, pengiriman otomatis dimatikan");break;
+    case"waTest":el.disabled=true;el.textContent="Mengecek…";S.waTest=await api("POST","wa/test",{});render();break;
+    case"waRemind":if(!confirmClick(el,"Klik lagi untuk kirim"))return;el.disabled=true;{const r=await api("POST","wa/reminder/"+el.dataset.id,{});toast(r.message);await loadWa()}break;
+    case"waNota":el.disabled=true;el.textContent="Mengirim…";{let r;try{r=await api("POST","wa/nota/"+el.dataset.id,{})}finally{el.textContent="Kirim WhatsApp";el.disabled=false}toast(r.message)}break;
     case"filter":S.filter=el.dataset.k;render();break;
     case"newOrder":openOrder(null);break;
     case"openOrder":openOrder(el.dataset.id);break;
@@ -1291,7 +1347,7 @@ document.addEventListener("click",async e=>{
     case"delOrder":{if(!confirmClick(el))return;const prev=S.orders.find(x=>x.id===E.id);
       if(prev&&prev.stockApplied&&!prev.contoh)await adjustStock(prev.parts,+1);
       await S.db.doc("orders/"+E.id).delete();closeModal();toast("Servis dihapus");break}
-    case"nota":{const o=clone(E);if(!o.no)return;openNota(o);break}
+    case"nota":{const o=clone(E);if(!o.no)return;openNota(o,JSON.stringify(o)!==JSON.stringify(clone(S.orders.find(x=>x.id===o.id))));break}
     case"copyNota":{const txt=$("#modalRoot").dataset.nota||"";
       try{await navigator.clipboard.writeText(txt);toast("Nota disalin")}catch(err){const r=document.createRange();r.selectNodeContents($("#notaPre"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Tekan Ctrl+C / Salin untuk menyalin")}break}
     case"newCust":openCust(null);break;
@@ -1299,7 +1355,7 @@ document.addEventListener("click",async e=>{
     case"orderForCust":{const c=E;openOrder(null);E.customerId=c.id;E.customerName=c.name;E.phone=c.phone||"";const v=(c.vehicles||[])[0];if(v){E.plate=v.plate;E.vehicle=v.vehicle||""}renderOrder();break}
     case"saveCust":{if(!E.name.trim()){toast("Isi nama pelanggan dulu.");return}
       const data={name:E.name.trim(),phone:(E.phone||"").trim(),address:(E.address||"").trim(),vehicles:E.vehicles.filter(v=>v.plate.trim()).map(v=>({plate:normPlate(v.plate),vehicle:(v.vehicle||"").trim()})),createdAt:E.createdAt||new Date().toISOString()};
-      if(E.contoh)data.contoh=true;
+      if(E.contoh)data.contoh=true;if(E.noReminder)data.noReminder=true;
       const id=E.id||S.db.collection("customers").doc().id;el.disabled=true;await S.db.doc("customers/"+id).set(data);
       // keep names on open orders in sync
       for(const o of S.orders.filter(o=>o.customerId===id&&(o.customerName!==data.name||o.phone!==data.phone)))await S.db.doc("orders/"+o.id).update({customerName:data.name,phone:data.phone});
