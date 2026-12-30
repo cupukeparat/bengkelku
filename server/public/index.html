@@ -1,26 +1,26 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Bengkel MUHIKU</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
 <style>
 /* Layout: workshop console — left rail of sections, a work area of boards and ledgers; plates and receipt numbers in mono. */
 :root{
-  --bg:#EEF1F4; --surface:#FFFFFF; --surface2:#F6F8FA; --ink:#16202B; --muted:#5A6774; --line:#D6DDE4;
-  --accent:#1D4E89; --c-rev:#257DE0; --c-exp:#F47230; --c-laba:#16202B; --accent-ink:#FFFFFF; --accent-soft:#E3ECF7; --amber:#C98A04; --amber-soft:#FBF0D5;
+  --bg:#EFEFF1; --surface:#FFFFFF; --surface2:#F6F6F7; --ink:#0A1A21; --muted:#5C676D; --line:#E0E2E5;
+  --accent:#17627A; --c-rev:#1F7F99; --c-exp:#F0601A; --c-laba:#0A1A21; --accent-ink:#FFFFFF; --accent-soft:#DFEEF2; --amber:#C98A04; --amber-soft:#FDEBDD;
   --ok:#1E7A4C; --ok-soft:#DFF2E7; --warn:#A8620B; --warn-soft:#FCEBD7; --crit:#B42318; --crit-soft:#FBE2DF;
   --shadow:0 10px 30px rgba(18,32,48,.18);
-  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
-  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-display:"Rubik",system-ui,sans-serif;
+  --f-body:"Rubik",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0E141B; --surface:#161F29; --surface2:#1B2631; --ink:#E5EAF0; --muted:#93A1AE; --line:#2B3744;
-  --accent:#6FA6E6; --c-rev:#338CED; --c-exp:#E76624; --c-laba:#E5EAF0; --accent-ink:#0B1622; --accent-soft:#1C2E44; --amber:#F0B429; --amber-soft:#3A2E12;
+  --bg:#0B1215; --surface:#142026; --surface2:#1B2A31; --ink:#E9EEF0; --muted:#97A6AD; --line:#28383F;
+  --accent:#62B8CF; --c-rev:#3B9DB8; --c-exp:#F5732F; --c-laba:#E9EEF0; --accent-ink:#06181F; --accent-soft:#173540; --amber:#F0B429; --amber-soft:#3B2618;
   --ok:#4CC38A; --ok-soft:#163327; --warn:#E6A652; --warn-soft:#3A2A16; --crit:#F27A70; --crit-soft:#3B1C1A;
   --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0E141B; --surface:#161F29; --surface2:#1B2631; --ink:#E5EAF0; --muted:#93A1AE; --line:#2B3744;
-  --accent:#6FA6E6; --c-rev:#338CED; --c-exp:#E76624; --c-laba:#E5EAF0; --accent-ink:#0B1622; --accent-soft:#1C2E44; --amber:#F0B429; --amber-soft:#3A2E12;
+  --bg:#0B1215; --surface:#142026; --surface2:#1B2A31; --ink:#E9EEF0; --muted:#97A6AD; --line:#28383F;
+  --accent:#62B8CF; --c-rev:#3B9DB8; --c-exp:#F5732F; --c-laba:#E9EEF0; --accent-ink:#06181F; --accent-soft:#173540; --amber:#F0B429; --amber-soft:#3B2618;
   --ok:#4CC38A; --ok-soft:#163327; --warn:#E6A652; --warn-soft:#3A2A16; --crit:#F27A70; --crit-soft:#3B1C1A;
   --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark}
 *{box-sizing:border-box}
@@ -237,13 +237,82 @@ body.role-montir .adm{display:none!important}
   .tile .val{font-size:19px;white-space:nowrap}
 }
 @media (prefers-reduced-motion:no-preference){.card,.btn,.nav a{transition:border-color .15s,background .15s}}
+
+/* ===== Gaya kartu biru-tosca & oranye ===== */
+:root{--g-orange:linear-gradient(180deg,#E9650F,#D2450A);--g-teal:linear-gradient(180deg,#227F99,#14566B);--g-dark:linear-gradient(135deg,#04202B 35%,#0F5468);--lift:0 6px 18px rgba(10,26,33,.07)}
+.panel,.tile,.job,.gate-card,.modal{border-color:transparent;box-shadow:var(--lift)}
+.panel,.job{border-radius:20px}.tile{border-radius:18px}.modal,.gate-card{border-radius:24px}.modal-f{border-radius:0 0 24px 24px}
+.panel{overflow:hidden}.col,.stall,.summary,.banner{border-radius:14px}.card{border-radius:14px}
+.btn{border-radius:999px;padding:9px 18px}.btn.sm{padding:5px 12px}
+.btn.primary{background:var(--g-orange);border-color:transparent;color:#fff}
+.search,label.f input,label.f select,label.f textarea,.lines input,.lines select{border-radius:12px}
+.seg button.on{background:#0E4557;color:#fff;border-color:#0E4557}
+.nav a{border-radius:14px;padding:11px 14px}.nav a.on{background:var(--g-teal);color:#fff}.nav a.on .count{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.rail{border-right:0;box-shadow:var(--lift)}
+.brand-mark,.logo{background:#fff;border-radius:50%;box-shadow:0 4px 14px rgba(10,26,33,.12);display:grid;place-items:center;font-family:var(--f-display);font-weight:700;letter-spacing:-.06em}
+.brand-mark{width:42px;height:42px;font-size:18px;flex:none}
+.logo{width:96px;height:96px;font-size:44px}
+.brand-mark span,.logo span{display:inline}.lg1{color:#0E4557}.lg2{color:#EE4F17}
+.brand b{font-size:18px}
+.cbtn{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--surface);box-shadow:var(--lift);display:grid;place-items:center;cursor:pointer;color:var(--ink);text-decoration:none}
+.cbtn:hover{color:var(--c-exp)}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.m-only{display:none}
+.home{width:100%;max-width:760px;margin-inline:auto;display:flex;flex-direction:column;gap:14px}
+.hero{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding-block:4px 10px}
+.hero-top{display:flex;justify-content:space-between;width:100%;margin-bottom:-36px;position:relative;z-index:1}
+.hero h1{font-size:28px;display:flex;align-items:center;gap:8px;margin-top:10px;justify-content:center}
+.hero h1 svg{flex:none}
+.hero p{margin:0;color:var(--muted);max-width:30ch}
+.shape{position:absolute;top:92px;width:64px;height:216px;pointer-events:none}
+.shape.l{left:0}.shape.r{right:0;transform:scaleX(-1)}
+.qk{display:flex;gap:4px;justify-content:center;margin-top:16px;position:relative;flex-wrap:wrap}
+.qk button{border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted);width:68px;white-space:nowrap}
+.qk button:hover{color:var(--ink)}
+.tl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.t{border-radius:22px;padding:18px;text-decoration:none;color:#fff;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;row-gap:16px;box-shadow:var(--lift);position:relative}
+.t .txt{grid-column:1/-1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.t b{font-size:17px;font-weight:600;line-height:1.25}.t small{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.t .bx{width:46px;height:46px;border-radius:14px;background:#fff;display:grid;place-items:center}
+.t .go{grid-column:3;width:18px;height:18px;margin-top:4px}
+.t.wide{grid-column:1/-1;align-items:center;column-gap:16px}.t.wide .txt{grid-column:2}.t.wide .go{margin-top:0}
+.t.or{background:var(--g-orange)}.t.or .bx{color:#E4570F}
+.t.te{background:var(--g-teal)}.t.te .bx{color:#1B6F87}
+.t.dk{background:var(--g-dark)}.t.dk .bx{color:#1B6F87}
+.t.li{background:var(--surface);color:var(--ink)}.t.li small,.t.li .go{color:var(--muted)}.t.li .bx{color:#EE4F17;box-shadow:0 4px 12px rgba(10,26,33,.1)}
+.promo{border-radius:22px;background:var(--g-dark);color:#fff;padding:22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;box-shadow:var(--lift);overflow:hidden}
+.promo .k{color:#FF8A55;font-weight:500;font-size:14px}.promo h2{font-size:21px;margin:2px 0}.promo p{margin:0 0 14px;color:#D3E2E7;font-size:14px}
+.promo .btn{background:#fff;color:#0A1A21;border-color:#fff}.promo .btn .ic{width:17px;height:17px;color:#E4570F}
+.promo .art{width:118px;height:auto;margin-right:-6px}
+.hero.nq .shape{top:62px;height:170px;width:50px}.gate-card form .btn.primary{justify-content:center}
+.foot{text-align:center;color:var(--muted);font-size:13px;margin:8px 0 0}
+.gate{position:relative;overflow:hidden}
+.gate-card{position:relative;z-index:1}
+.gate::before,.gate::after{content:"";position:absolute;border-radius:50%}
+.gate::before{width:340px;height:340px;left:-150px;bottom:-130px;background:var(--g-teal)}
+.gate::after{width:260px;height:260px;right:-120px;top:12%;background:var(--g-orange)}
+@media (max-width:860px){
+  .m-only{display:grid}
+  .rail{background:var(--bg);box-shadow:none;border-bottom:0;justify-content:space-between;overflow:visible}
+  body::before{background:var(--bg)}
+  .rail .nav,.rail .rail-foot{display:none}
+  .rail .brand-mark{display:none}.rail .brand b{font-size:18px;text-align:center}
+  body.at-home .rail{display:none}
+  body.at-home .main{padding-top:14px}
+  .hero{margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px))) calc(-1*max(16px,env(safe-area-inset-right,0px)));padding-inline:16px}
+}
+@media (min-width:861px){.hero-top{display:none}.shape{display:none}}
+@media (max-width:380px){.t{padding:15px}.qk{gap:0}.promo .art{width:92px}}
 </style>
 
 <div id="gate" class="gate"><div class="gate-card"><div class="spin" aria-hidden="true"></div><p>Memeriksa akun…</p></div></div>
 <div class="app" id="app" hidden>
   <aside class="rail">
-    <div class="brand"><div class="brand-mark">M</div><div><b id="brandName">Bengkel MUHIKU</b><small>Bengkel Mobil</small></div></div>
+    <a class="cbtn m-only" href="#beranda" aria-label="Beranda"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></a>
+    <div class="brand"><div class="brand-mark" id="brandMark"></div><div><b id="brandName">Bengkel MUHIKU</b><small>Bengkel Mobil</small></div></div>
+    <button class="cbtn m-only" data-act="menu" aria-label="Akun dan menu"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button>
     <nav class="nav" id="nav">
+      <a href="#beranda" data-v="beranda">Beranda</a>
       <a href="#tugas" data-v="tugas">Tugas saya <span class="count" id="cntTugas">0</span></a>
       <a href="#dasbor" data-v="dasbor">Dasbor</a>
       <a href="#servis" data-v="servis">Servis <span class="count" id="cntServis">0</span></a>
@@ -291,7 +360,7 @@ const carSpec=o=>[o.transmission,o.fuel,o.color].filter(Boolean).join(" · ");
 const S={users:[],me:null,changingPin:false,dash:{period:"bulan",hide:{},sel:null,table:false,mech:"all"},expenses:[],expMonth:ymOf(new Date()),orders:[],customers:[],parts:[],settings:{...DEFAULT_SETTINGS},loaded:{},db:null,canWrite:true,
   filter:"aktif",q:"",qc:"",qp:"",err:null,slow:false,busy:false,
   auth:"checking",role:null};
-const NAV={admin:["dasbor","servis","pelanggan","sparepart","biaya","pengguna","pengaturan"],montir:["tugas","servis","sparepart"]};
+const NAV={admin:["beranda","dasbor","servis","pelanggan","sparepart","biaya","pengguna","pengaturan"],montir:["beranda","tugas","servis","sparepart"]};
 const isAdmin=()=>S.role==="admin";
 const myName=()=>(S.me&&S.me.name)||(isAdmin()?"Admin":"Montir");
 const mechanicList=()=>[...new Set([...(S.settings.mechanics||[]),...S.users.filter(u=>u.role==="montir"&&u.active!==false).map(u=>u.name)].filter(Boolean))];
@@ -395,7 +464,7 @@ const view=()=>{const h=location.hash.slice(1);const ok=NAV[S.role]||[];return o
 window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
 
 function gateHtml(){
-  const brand=`<div class="brand"><div class="brand-mark">M</div><div><b>${esc(S.settings.name||"Bengkel MUHIKU")}</b><small>Bengkel Mobil</small></div></div>`;
+  const brand=`<div class="brand"><div class="brand-mark">${logoMark()}</div><div><b>${esc(S.settings.name||"Bengkel MUHIKU")}</b><small>Bengkel Mobil</small></div></div>`;
   if(S.auth==="checking")return S.err?`${brand}<p>${esc(S.err)}</p>`:null;
   if(!S.me)return loginHtml(brand);
   if(S.me.mustChange)return changePinHtml(brand,true);
@@ -414,6 +483,7 @@ function render(){
   gate.hidden=true;app.hidden=false;
   const v=view();
   document.querySelectorAll("#nav a").forEach(a=>{a.hidden=!(NAV[S.role]||[]).includes(a.dataset.v);a.classList.toggle("on",a.dataset.v===v)});
+  document.body.classList.toggle("at-home",v==="beranda");$("#brandMark").innerHTML=logoMark();
   $("#brandName").textContent=S.settings.name||"Bengkel MUHIKU";
   $("#cntServis").textContent=S.orders.filter(o=>ACTIVE.includes(o.status)).length;
   $("#cntTugas").textContent=S.orders.filter(o=>o.mechanic===myName()&&["antri","dikerjakan","menunggu"].includes(o.status)).length;
@@ -425,7 +495,7 @@ function render(){
   const m=$("#main");
   const active=document.activeElement;const keepId=active&&m.contains(active)?active.id:null;
   const pos=keepId&&active.selectionStart!=null?active.selectionStart:null;
-  m.innerHTML=banners()+({tugas:vTugas,dasbor:vDasbor,servis:vServis,pelanggan:vPelanggan,sparepart:vSparepart,biaya:vBiaya,pengguna:vPengguna,pengaturan:vPengaturan}[v])();
+  m.innerHTML=banners()+({beranda:vBeranda,tugas:vTugas,dasbor:vDasbor,servis:vServis,pelanggan:vPelanggan,sparepart:vSparepart,biaya:vBiaya,pengguna:vPengguna,pengaturan:vPengaturan}[v])();
   if(keepId){const el=document.getElementById(keepId);if(el){el.focus();if(pos!=null&&el.setSelectionRange)try{el.setSelectionRange(pos,pos)}catch(e){}}}
   if(v==="dasbor")drawChart();
 }
@@ -437,6 +507,48 @@ function banners(){
   const ex=S.expenses.some(o=>o.contoh)||S.orders.some(o=>o.contoh)||S.customers.some(o=>o.contoh)||S.parts.some(o=>o.contoh);
   if(ex&&S.canWrite&&isAdmin())h+=`<div class="banner"><span><b>Ada data contoh</b> (ditandai "contoh") supaya Anda bisa mencoba sistem. Hapus kalau sudah siap dipakai sungguhan.</span><button class="btn sm danger adm" data-act="clearEx">Hapus semua data contoh</button></div>`;
   return h;
+}
+
+// ---- Beranda
+const IC={
+  dash:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',wrench:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5L4 16.7 7.3 20l5.2-5.2a4 4 0 0 0 5-5.3L15 12l-3-3z"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c1.900.9 3 2.900 3 5.500"/>',
+  box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/><path d="M6.500 12h.01M17.500 12h.01"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  car:'<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2.500M18 16v2.500M7.500 14h.01M16.500 14h.01"/>',list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  share:'<path d="M12 15V4M8 7.500L12 4l4 3.500M6 11H5v9h14v-9h-1"/>',dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',go:'<path d="M9 5l7 7-7 7"/>'};
+const ic=(k,c)=>`<svg class="ic ${c||""}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+function logoMark(){const w=String(S.settings.name||"Bengkel MUHIKU").trim().split(/\s+/);const a=(w[0]||"B")[0],b=w[1]?w[1][0]:(w[0]||"")[1]||"";
+  return`<div><span class="lg1">${esc(a.toUpperCase())}</span><span class="lg2">${esc(b.toUpperCase())}</span></div>`}
+function vBeranda(){
+  const ad=isAdmin(),ym=ymOf(new Date()),act=S.orders.filter(o=>ACTIVE.includes(o.status));
+  const wait=S.orders.filter(o=>o.status==="antri").length,low=S.parts.filter(p=>num(p.stock)<=num(p.minStock)).length;
+  const mine=S.orders.filter(o=>o.mechanic===myName()&&["antri","dikerjakan","menunggu"].includes(o.status)).length;
+  const tile=(c,h,i,t,sub)=>`<a class="t ${c}" href="#${h}"><span class="bx">${ic(i)}</span>${ic("go","go")}<span class="txt"><b>${t}</b><small>${esc(sub)}</small></span></a>`;
+  const wide=(c,h,i,t,sub)=>`<a class="t wide ${c}" href="#${h}"><span class="bx">${ic(i)}</span><span class="txt"><b>${t}</b><small>${esc(sub)}</small></span>${ic("go","go")}</a>`;
+  const q=(a,i,t)=>`<button data-act="${a}"><span class="cbtn">${ic(i)}</span>+ ${t}</button>`;
+  const stok=low?low+" stok menipis":S.parts.length+" jenis barang";
+  const shape=(side,a,b)=>`<svg class="shape ${side}" viewBox="0 0 64 216" aria-hidden="true"><defs><linearGradient id="sh${side}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M0 0L54 80Q70 106 56 134L0 216Z" fill="url(#sh${side})"/></svg>`;
+  return`<div class="home"><div class="hero ${ad?"":"nq"}">${shape("l","#1B6F87","#04202B")}${shape("r","#FF8A2B","#EA4316")}
+    <div class="hero-top"><button class="cbtn" data-act="shareApp" aria-label="Bagikan tautan aplikasi">${ic("share")}</button><button class="cbtn" data-act="menu" aria-label="Akun dan menu">${ic("dots")}</button></div>
+    <div class="logo">${logoMark()}</div>
+    <h1>${esc(S.settings.name||"Bengkel MUHIKU")}</h1>
+    <p>Halo, ${esc(myName())}.<br>${esc(new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"}))}</p>
+    ${ad?`<div class="qk" role="group" aria-label="Tambah cepat">${q("newOrder","car","Servis")}${q("newCust","users","Pelanggan")}${q("newPart","box","Barang")}${q("newExp","cash","Biaya")}</div>`:""}</div>
+  <div class="tl">${ad?
+    wide("or","dasbor","dash","Dasbor","Pendapatan bulan ini "+rp(revenueOf(ym)))
+    +tile("te","servis","wrench","Servis",act.length+" mobil aktif")+tile("dk","pelanggan","users","Pelanggan",S.customers.length+" pelanggan")
+    +tile("or","sparepart","box","Sparepart",stok)+tile("li","biaya","cash","Biaya",rp(expensesOf(ym).reduce((a,e)=>a+num(e.amount),0))+" bulan ini")
+    +wide("li","pengguna","key","Pengguna","Akun admin dan montir")+wide("li","pengaturan","gear","Pengaturan","Nama bengkel, tarif jasa, stall")
+    :wide("or","tugas","list","Tugas saya",mine+" pekerjaan sedang Anda pegang")+tile("te","servis","wrench","Servis",act.length+" mobil aktif")+tile("dk","sparepart","box","Sparepart",stok)}</div>
+  <div class="promo"><div><span class="k">Antrian</span><h2>${wait?wait+" mobil menunggu":"Tidak ada antrian"}</h2><p>${wait?"Belum mulai dikerjakan.":"Semua mobil sudah ditangani."}</p>
+    ${ad?`<button class="btn" data-act="newOrder">Servis baru ${ic("car")}</button>`:`<a class="btn" style="text-decoration:none" href="#tugas">Lihat tugas ${ic("list")}</a>`}</div>
+    <svg class="art" viewBox="0 0 120 120" aria-hidden="true"><path d="M30 8h62v100l-8-6-8 6-7-6-8 6-8-6-8 6-7-6-8 6z" fill="#fff"/><rect x="92" y="14" width="7" height="88" fill="#EE4F17"/><path d="M42 26h38M42 38h22" stroke="#0E4557" stroke-width="5" stroke-linecap="round"/><path d="M42 56h12M70 56h10M42 68h16M70 68h10" stroke="#B9C6CB" stroke-width="4" stroke-linecap="round"/><rect x="40" y="80" width="42" height="13" rx="6.500" fill="#EE4F17"/></svg></div>
+  <p class="foot">© ${new Date().getFullYear()} ${esc(S.settings.name||"Bengkel MUHIKU")}</p></div>`;
+}
+function openMenu(){
+  modal(`<div class="modal-h"><div><h2>${esc(myName())}</h2><div class="note">${isAdmin()?"Admin":"Montir"} · ${S.slow?"koneksi lambat":"tersinkron"}</div></div><button class="x" data-act="close" aria-label="Tutup">×</button></div>
+  <div class="modal-b" style="gap:10px"><button class="btn" data-act="changePin">Ganti PIN</button><button class="btn" data-act="logout">Keluar</button></div>`,true);
 }
 
 // ---- Dasbor
@@ -1102,7 +1214,9 @@ document.addEventListener("click",async e=>{
     case"close":closeModal();break;
     case"logout":closeModal();S.changingPin=false;
       await api("POST","logout",{});location.reload();break;
-    case"changePin":e.preventDefault();S.changingPin=true;render();break;
+    case"menu":openMenu();break;
+    case"shareApp":try{if(navigator.share)await navigator.share({title:S.settings.name||"Bengkel MUHIKU",url:APP_URL});else{await navigator.clipboard.writeText(APP_URL);toast("Tautan aplikasi disalin")}}catch(err){if(err.name!=="AbortError")toast("Tautan: "+APP_URL)}break;
+    case"changePin":e.preventDefault();closeModal();S.changingPin=true;render();break;
     case"cancelPin":S.changingPin=false;render();break;
     case"newUser":openUser(null);break;
     case"openUser":openUser(el.dataset.id);break;
